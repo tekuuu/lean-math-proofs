@@ -1,0 +1,221 @@
+def Maxwell.NeutralThreeChargeTheorem : Prop :=
+∀ (q : Fin 3 → ℝ) (a : Fin 3 → Maxwell.Space),
+  AffineIndependent ℝ a →
+    (∀ (i : Fin 3), q i ≠ 0) →
+      ∑ i, q i = 0 →
+        (∃! x, Maxwell.Equilibrium q a x) ∧
+          ∀ (x : Maxwell.Space),
+            Maxwell.Equilibrium q a x →
+              have D := (affineSpan ℝ (Set.range a)).direction;
+              x ∈ affineSpan ℝ (Set.range a) ∧
+                Maxwell.NondegenerateWithinAt (Maxwell.potential q a) x D ∧
+                  Maxwell.HessianSaddleWithin (Maxwell.potential q a) x D ∧
+                    Maxwell.NondegenerateAt (Maxwell.potential q a) x ∧
+                      Maxwell.HessianSaddleWithin (Maxwell.potential q a) x ⊤ ∧
+                        ((∃! i, q i < 0) → Maxwell.HessianMorseIndex (Maxwell.potential q a) x 2) ∧
+                          ((∃! i, 0 < q i) → Maxwell.HessianMorseIndex (Maxwell.potential q a) x 1)
+def Maxwell.Equilibrium : (Fin 3 → ℝ) → (Fin 3 → Maxwell.Space) → Maxwell.Space → Prop :=
+fun q a x => x ∉ Set.range a ∧ gradient (Maxwell.potential q a) x = 0
+def Maxwell.potential : (Fin 3 → ℝ) → (Fin 3 → Maxwell.Space) → Maxwell.Space → ℝ :=
+fun q a x => ∑ i, q i / dist x (a i)
+def Maxwell.NondegenerateWithinAt : (Maxwell.Space → ℝ) → Maxwell.Space → Submodule ℝ Maxwell.Space → Prop :=
+fun V x D => ∀ v ∈ D, v ≠ 0 → ∃ w ∈ D, (iteratedFDeriv ℝ 2 V x) ![v, w] ≠ 0
+def Maxwell.NondegenerateAt : (Maxwell.Space → ℝ) → Maxwell.Space → Prop :=
+fun V x => ∀ (v : Maxwell.Space), v ≠ 0 → ∃ w, (iteratedFDeriv ℝ 2 V x) ![v, w] ≠ 0
+def Maxwell.HessianSaddleWithin : (Maxwell.Space → ℝ) → Maxwell.Space → Submodule ℝ Maxwell.Space → Prop :=
+fun V x D => (∃ v ∈ D, (iteratedFDeriv ℝ 2 V x) ![v, v] < 0) ∧ ∃ w ∈ D, 0 < (iteratedFDeriv ℝ 2 V x) ![w, w]
+def Maxwell.HessianMorseIndex : (Maxwell.Space → ℝ) → Maxwell.Space → ℕ → Prop :=
+fun V x n => IsGreatest {k | ∃ S, Module.finrank ℝ ↥S = k ∧ ∀ v ∈ S, v ≠ 0 → (iteratedFDeriv ℝ 2 V x) ![v, v] < 0} n
+def Maxwell.ClosedEdgeDiscInfeasible : Prop :=
+∀ (a b r s : ℝ),
+  have c := 1 - a - b;
+  have J := Maxwell.heron (a ^ 2) (b ^ 2 * r ^ 2) (c ^ 2 * s ^ 2);
+  a < 0 →
+    0 < b →
+      0 < c →
+        0 < r →
+          0 < s →
+            0 < J → 9 * J * Maxwell.moment 2 a b c r s ≤ 8 * a * b * c * r ^ 2 * s ^ 2 → Maxwell.moment 3 a b c r s < 0
+def Maxwell.heron : ℝ → ℝ → ℝ → ℝ :=
+fun u v w => 2 * (u * v + u * w + v * w) - (u ^ 2 + v ^ 2 + w ^ 2)
+def Maxwell.moment : ℕ → ℝ → ℝ → ℝ → ℝ → ℝ → ℝ :=
+fun n a b c r s => a + b * r ^ n + c * s ^ n
+Maxwell.neutralThreeChargeTheorem : Maxwell.NeutralThreeChargeTheorem
+Maxwell.closedEdgeDiscInfeasible : Maxwell.ClosedEdgeDiscInfeasible
+Maxwell.equilibrium_planar_and_barycentric {q : Fin 3 → ℝ} {a : Fin 3 → Maxwell.Space} (ha : AffineIndependent ℝ a)
+  (hq : ∀ (i : Fin 3), q i ≠ 0) {x : Maxwell.Space} (hx : Maxwell.Equilibrium q a x) :
+  x ∈ affineSpan ℝ (Set.range a) ∧
+    ∃ C, C ≠ 0 ∧ ∃ l, ∑ i, l i = 1 ∧ ∑ i, l i • a i = x ∧ ∀ (i : Fin 3), q i = C * l i * ‖x - a i‖ ^ 3
+Maxwell.hessian_eq_inner (q : Fin 3 → ℝ) (a : Fin 3 → Maxwell.Space) (x v w : Maxwell.Space) (hx : x ∉ Set.range a) :
+  (iteratedFDeriv ℝ 2 (Maxwell.potential q a) x) ![v, w] = inner ℝ ((Maxwell.potentialHessian q a x) v) w
+Maxwell.planar_source_trace.{u_1} {E : Type u_1} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+  (b : OrthonormalBasis (Fin 2) ℝ E) (q : ℝ) {z : E} (hz : z ≠ 0) :
+  ∑ i, inner ℝ ((Maxwell.sourceHessian q z) (b i)) (b i) = q / ‖z‖ ^ 3
+Maxwell.potentialHessian_tangent (q : Fin 3 → ℝ) {a : Fin 3 → Maxwell.Space} {x v : Maxwell.Space}
+  (hx : x ∈ affineSpan ℝ (Set.range a)) (hv : v ∈ (affineSpan ℝ (Set.range a)).direction) :
+  (Maxwell.potentialHessian q a x) v ∈ (affineSpan ℝ (Set.range a)).direction
+Maxwell.potentialHessian_normal (q : Fin 3 → ℝ) {a : Fin 3 → Maxwell.Space} {x v : Maxwell.Space}
+  (hx : x ∈ affineSpan ℝ (Set.range a)) (hv : v ∈ (affineSpan ℝ (Set.range a)).directionᗮ) :
+  (Maxwell.potentialHessian q a x) v = (-∑ i, q i / ‖x - a i‖ ^ 3) • v
+Maxwell.sourceHessian_force_quadratic.{u_1} {E : Type u_1} [NormedAddCommGroup E] [InnerProductSpace ℝ E] (q : ℝ)
+  {z : E} (hz : z ≠ 0) (e : E) :
+  have f := (‖z‖ ^ 3)⁻¹ • z;
+  inner ℝ ((Maxwell.sourceHessian q z) e) e = q * ((3 * inner ℝ f e ^ 2 - ‖f‖ ^ 2 * ‖e‖ ^ 2) / √‖f‖)
+Maxwell.force_plane_negative_direction {c b₂ b₃ : ℝ} {f₁ f₂ f₃ : Maxwell.Plane} (hc : 0 < c) (hb₂ : 0 < b₂)
+  (hb₃ : 0 < b₃) (htotal : c ≤ b₂ + b₃) (hforce : c • f₁ = b₂ • f₂ + b₃ • f₃) (hind : Maxwell.wedge f₂ f₃ ≠ 0) :
+  ∃ e, -c * Maxwell.forceQuadratic f₁ e + b₂ * Maxwell.forceQuadratic f₂ e + b₃ * Maxwell.forceQuadratic f₃ e < 0
+Maxwell.mixed_equilibrium_negative_tangent {q : Fin 3 → ℝ} {a : Fin 3 → Maxwell.Space} (ha : AffineIndependent ℝ a)
+  (hq₀ : q 0 < 0) (hq₁ : 0 < q 1) (hq₂ : 0 < q 2) (htot : 0 ≤ ∑ i, q i) {x : Maxwell.Space}
+  (hx : Maxwell.Equilibrium q a x) :
+  ∃ e ∈ (affineSpan ℝ (Set.range a)).direction, (iteratedFDeriv ℝ 2 (Maxwell.potential q a) x) ![e, e] < 0
+Maxwell.canonical_hessian_implies_negative_moment {a : Fin 3 → Maxwell.Space} {x : Maxwell.Space}
+  (ha : AffineIndependent ℝ a) (hx : x ∉ Set.range a) (l : Fin 3 → ℝ) (hl : ∑ i, l i = 1) (haffine : ∑ i, l i • a i = x)
+  (hl₀ : l 0 < 0) (hl₁ : 0 < l 1) (hl₂ : 0 < l 2)
+  (hPSD :
+    ∀ e ∈ (affineSpan ℝ (Set.range a)).direction,
+      0 ≤ (iteratedFDeriv ℝ 2 (Maxwell.potential (fun i => l i * ‖x - a i‖ ^ 3) a) x) ![e, e]) :
+  ∑ i, l i * ‖x - a i‖ ^ 3 < 0
+Maxwell.equilibrium_isolated_of_nondegenerate {q : Fin 3 → ℝ} {a : Fin 3 → Maxwell.Space} {x : Maxwell.Space}
+  (hx : Maxwell.Equilibrium q a x) (hnd : Maxwell.NondegenerateAt (Maxwell.potential q a) x) :
+  ∀ᶠ (y : Maxwell.Space) in nhdsWithin x {x}ᶜ, ¬Maxwell.Equilibrium q a y
+Maxwell.neutral_dipole_nonzero {a : Fin 3 → Maxwell.Space} (ha : AffineIndependent ℝ a) {q : Fin 3 → ℝ} (hq : q 0 ≠ 0)
+  (hQ : ∑ i, q i = 0) : ∑ i, q i • a i ≠ 0
+Maxwell.dipole_leading_norm_sq (p u : Maxwell.Space) (hu : ‖u‖ = 1) :
+  ‖p - (3 * inner ℝ u p) • u‖ ^ 2 = ‖p‖ ^ 2 + 3 * inner ℝ u p ^ 2
+Maxwell.no_equilibria_near_site {q : Fin 3 → ℝ} {a : Fin 3 → Maxwell.Space} (ha : Function.Injective a) (i : Fin 3)
+  (hq : q i ≠ 0) : ∀ᶠ (x : Maxwell.Space) in nhdsWithin (a i) {a i}ᶜ, ¬Maxwell.Equilibrium q a x
+Maxwell.neutral_equilibrium_classification {q : Fin 3 → ℝ} {a : Fin 3 → Maxwell.Space} (ha : AffineIndependent ℝ a)
+  (hq : ∀ (i : Fin 3), q i ≠ 0) (hQ : ∑ i, q i = 0) {x : Maxwell.Space} (hx : Maxwell.Equilibrium q a x) :
+  have D := (affineSpan ℝ (Set.range a)).direction;
+  x ∈ affineSpan ℝ (Set.range a) ∧
+    Maxwell.NondegenerateWithinAt (Maxwell.potential q a) x D ∧
+      Maxwell.HessianSaddleWithin (Maxwell.potential q a) x D ∧
+        Maxwell.NondegenerateAt (Maxwell.potential q a) x ∧
+          Maxwell.HessianSaddleWithin (Maxwell.potential q a) x ⊤ ∧
+            ((∃! i, q i < 0) → Maxwell.HessianMorseIndex (Maxwell.potential q a) x 2) ∧
+              ((∃! i, 0 < q i) → Maxwell.HessianMorseIndex (Maxwell.potential q a) x 1)
+Maxwell.Dipole.uniform_dipole.{u_1} {V : Type u_1} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+  [FiniteDimensional ℝ V] (q : Fin 3 → ℝ) (a : Fin 3 → V) (hQ : ∑ i, q i = 0) (ε : ℝ) (hε : 0 < ε) :
+  have p := ∑ i, q i • a i;
+  ∀ᶠ (t : ℝ) in nhds 0,
+    0 < t →
+      ∀ (e : V),
+        ‖e‖ = 1 → ‖t⁻¹ ^ 3 • ∑ i, (-q i / ‖t⁻¹ • e - a i‖ ^ 3) • (t⁻¹ • e - a i) - (p - (3 * inner ℝ e p) • e)‖ < ε
+Maxwell.Dipole.equilibria_compact (q : Fin 3 → ℝ) (a : Fin 3 → Maxwell.Dipole.E✝) (ha : AffineIndependent ℝ a)
+  (hq : ∀ (i : Fin 3), q i ≠ 0) (hQ : ∑ i, q i = 0) : IsCompact (Maxwell.Dipole.equilibria q a)
+Maxwell.Dipole.equilibria_finite (q : Fin 3 → ℝ) (a : Fin 3 → Maxwell.Dipole.E✝) (ha : AffineIndependent ℝ a)
+  (hq : ∀ (i : Fin 3), q i ≠ 0) (hQ : ∑ i, q i = 0)
+  (hnd : ∀ x ∈ Maxwell.Dipole.equilibria q a, Maxwell.NondegenerateAt (Maxwell.potential q a) x) :
+  (Maxwell.Dipole.equilibria q a).Finite
+Maxwell.NeutralIndex.outer_index_two (q : Fin 3 → ℝ) (s : Fin 3 → ℂ) (hQ : ∑ i, q i = 0) (hp : ∑ i, q i • s i ≠ 0) :
+  have F := { toFun := Maxwell.NeutralIndex.regularForce q s, continuous_toFun := ⋯ };
+  ∀ᶠ (r : ℝ) in Filter.atTop, Maxwell.Winding.loopAngle (F.comp (Maxwell.Winding.modelLoop (↑r) 1)) = 2 * (2 * Real.pi)
+Maxwell.NeutralIndex.site_index_one (q : Fin 3 → ℝ) (s : Fin 3 → ℂ) (hs : Function.Injective s) (i : Fin 3)
+  (hq : q i ≠ 0) :
+  have F := { toFun := Maxwell.NeutralIndex.regularForce q s, continuous_toFun := ⋯ };
+  ∃ ε > 0,
+    ∀ r ∈ Set.Ioo 0 ε,
+      Maxwell.Winding.loopAngle
+          (F.comp (ContinuousMap.const (↑unitInterval) (s i) + Maxwell.Winding.modelLoop (↑r) 1)) =
+        2 * Real.pi
+Maxwell.NeutralIndex.saddle_index_neg_one (q : Fin 3 → ℝ) (a : Fin 3 → Maxwell.NeutralIndex.E✝)
+  (ha : AffineIndependent ℝ a) {z : ℂ} (hz : Maxwell.Equilibrium q a (Maxwell.NeutralIndex.planePoint a ha z))
+  (hs :
+    Maxwell.HessianSaddleWithin (Maxwell.potential q a) (Maxwell.NeutralIndex.planePoint a ha z)
+      (affineSpan ℝ (Set.range a)).direction) :
+  have F :=
+    { toFun := Maxwell.NeutralIndex.regularForce q (Maxwell.NeutralIndex.siteCoordinate a ha), continuous_toFun := ⋯ };
+  ∃ ε > 0,
+    ∀ r ∈ Set.Ioo 0 ε,
+      Maxwell.Winding.loopAngle (F.comp (ContinuousMap.const (↑unitInterval) z + Maxwell.Winding.modelLoop (↑r) 1)) =
+        -(2 * Real.pi)
+Maxwell.force_plane_direction_and_neutral_trace {c b₂ b₃ : ℝ} {f₁ f₂ f₃ : Maxwell.Plane} (hc : 0 < c) (hb₂ : 0 < b₂)
+  (hb₃ : 0 < b₃) (htotal : c ≤ b₂ + b₃) (hforce : c • f₁ = b₂ • f₂ + b₃ • f₃) (hind : Maxwell.wedge f₂ f₃ ≠ 0) :
+  (∃ e, -c * Maxwell.forceQuadratic f₁ e + b₂ * Maxwell.forceQuadratic f₂ e + b₃ * Maxwell.forceQuadratic f₃ e < 0) ∧
+    (c = b₂ + b₃ → 0 < -c * Maxwell.forceTrace f₁ + b₂ * Maxwell.forceTrace f₂ + b₃ * Maxwell.forceTrace f₃)
+Maxwell.Dipole.uniform_fourth_order_remainder.{u_1} {V : Type u_1} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+  [FiniteDimensional ℝ V] (q : Fin 3 → ℝ) (a : Fin 3 → V) (hQ : ∑ i, q i = 0) :
+  have p := ∑ i, q i • a i;
+  ∃ C,
+    0 < C ∧
+      ∀ᶠ (R : ℝ) in Filter.atTop,
+        ∀ (e : V),
+          ‖e‖ = 1 →
+            ‖∑ i, (-q i / ‖R • e - a i‖ ^ 3) • (R • e - a i) - R⁻¹ ^ 3 • (p - (3 * inner ℝ e p) • e)‖ ≤ C * R⁻¹ ^ 4
+Maxwell.Dipole.aligned_dipole_loop {p : ℝ} (hp : 0 < p) (u : Circle) :
+  (↑p - (3 * inner ℝ ↑u ↑p) • ↑u) / ↑‖↑p‖ = -(1 + 3 * ↑u ^ 2) / 2
+Maxwell.Stokes.angularForm_coordinates (z v : ℂ) :
+  (Maxwell.Stokes.angularForm z) v = (-z.im * v.re + z.re * v.im) / (z.re ^ 2 + z.im ^ 2)
+Maxwell.Stokes.perforated_disc_stokes.{u_1} {ι : Type u_1} [Fintype ι] (ω : Maxwell.Stokes.Form ℂ) (b : ι → ℂ)
+  (ρ : ι → ℝ) (hρ : ∀ (i : ι), 0 < ρ i) (c : ℂ) {r : ℝ} (hr : 0 < r)
+  (hi : ∀ (i : ι), Metric.closedBall (b i) (ρ i) ⊆ Metric.ball c r)
+  (hd : Pairwise fun i j => Disjoint (Metric.closedBall (b i) (ρ i)) (Metric.closedBall (b j) (ρ j)))
+  (hω : ∀ z ∉ Set.range b, ContDiffAt ℝ 1 ω z)
+  (hclosed : ∀ z ∉ Set.range b, Maxwell.Stokes.exterior ω z 1 Complex.I = 0) :
+  Maxwell.Stokes.circleIntegral ω c r = ∑ i, Maxwell.Stokes.circleIntegral ω (b i) (ρ i)
+Maxwell.Stokes.circleIntegral_eq_loopAngle (F : C(ℂ, ℂ)) (c : ℂ) {r : ℝ} (hr : 0 < r)
+  (hf : ∀ z ∈ Metric.sphere c r, ContDiffAt ℝ 1 (⇑F) z) (hn : ∀ z ∈ Metric.sphere c r, F z ≠ 0) :
+  Maxwell.Stokes.circleIntegral (Maxwell.Stokes.pullback Maxwell.Stokes.angularForm ⇑F) c r =
+    Maxwell.Winding.loopAngle (F.comp (ContinuousMap.const (↑unitInterval) c + Maxwell.Winding.modelLoop (↑r) 1))
+Maxwell.Stokes.signed_index_balance (B : Finset ℂ) (p : ℂ → Bool) (F : C(ℂ, ℂ)) (hz : ∀ (z : ℂ), F z = 0 → z ∈ B)
+  (hsmooth : ∀ z ∉ B, ContDiffAt ℝ 2 (⇑F) z)
+  (hm :
+    ∀ b ∈ B,
+      ∃ c d,
+        c ≠ 0 ∧ d < ‖c‖ ∧ ∀ᶠ (z : ℂ) in nhds b, ‖F z - c * Maxwell.Winding.signedCoord (p b) (z - b)‖ ≤ d * ‖z - b‖) :
+  ∃ R,
+    ∀ r ≥ R,
+      Maxwell.Winding.loopAngle (F.comp (Maxwell.Winding.modelLoop (↑r) 1)) =
+        ↑(∑ b ∈ B, if p b = true then 1 else -1) * (2 * Real.pi)
+Maxwell.NeutralIndex.regularForce_angular_pullback (q : Fin 3 → ℝ) (s : Fin 3 → ℂ) {z : ℂ} (hz : z ∉ Set.range s)
+  (hn : ∑ i, (-q i / ‖z - s i‖ ^ 3) • (z - s i) ≠ 0) (v : ℂ) :
+  (Maxwell.Stokes.pullback Maxwell.Stokes.angularForm (Maxwell.NeutralIndex.regularForce q s) z) v =
+    (Maxwell.Stokes.pullback Maxwell.Stokes.angularForm (fun w => ∑ i, (-q i / ‖w - s i‖ ^ 3) • (w - s i)) z) v
+Maxwell.equilateral_gradient_on_axis (u : ℝ) (hu : 0 ≤ u) :
+  gradient (Maxwell.potential Maxwell.equilateralCharges Maxwell.equilateralSites) (Maxwell.point✝ 0 (-u)) =
+    Maxwell.point✝ 0 (-Maxwell.equilateralAxisField u)
+Maxwell.equilateral_exterior_equilibrium :
+  ∃ u ∈ Set.Ioo 0 1, Maxwell.Equilibrium Maxwell.equilateralCharges Maxwell.equilateralSites (Maxwell.point✝ 0 (-u))
+Maxwell.equilateral_equilibrium_outside_triangle :
+  ∃ x,
+    Maxwell.Equilibrium Maxwell.equilateralCharges Maxwell.equilateralSites x ∧
+      x ∉ (convexHull ℝ) (Set.range Maxwell.equilateralSites)
+Maxwell.equilateral_unique_equilibrium : ∃! x, Maxwell.Equilibrium Maxwell.equilateralCharges Maxwell.equilateralSites x
+Maxwell.equilateral_normalized_equilibria (x : Maxwell.Space) :
+  Maxwell.Equilibrium ![-(1 / 2), -(1 / 2), 1] Maxwell.equilateralSites x ↔
+    Maxwell.Equilibrium Maxwell.equilateralCharges Maxwell.equilateralSites x
+Maxwell.canonical_roots {l : Fin 3 → ℝ} {u : Fin 3 → ℂ} (hl : ∑ i, l i = 1) (hu : ∀ (i : Fin 3), ‖u i‖ = 1) (t : ℝ) :
+  (3 * Maxwell.momentXX l u - 1 - t) * (3 * Maxwell.momentYY l u - 1 - t) - (3 * Maxwell.momentXY l u) ^ 2 = 0 ↔
+    t = (1 + 3 * ‖Maxwell.anisotropy l u‖) / 2 ∨ t = (1 - 3 * ‖Maxwell.anisotropy l u‖) / 2
+Maxwell.canonical_hessian_iff_anisotropy {a : Fin 3 → Maxwell.Space} {x : Maxwell.Space} (ha : AffineIndependent ℝ a)
+  (hx : x ∈ affineSpan ℝ (Set.range a)) (hsite : x ∉ Set.range a) {l : Fin 3 → ℝ} (hl : ∑ i, l i = 1) :
+  ‖Maxwell.anisotropy l (Maxwell.unitDisplacement a ha x hx)‖ ≤ 1 / 3 ↔
+    ∀ e ∈ (affineSpan ℝ (Set.range a)).direction,
+      0 ≤ (iteratedFDeriv ℝ 2 (Maxwell.potential (fun i => l i * ‖x - a i‖ ^ 3) a) x) ![e, e]
+Maxwell.closed_edge_disc_iff_shape_threshold {a : Fin 3 → Maxwell.Space} {x : Maxwell.Space}
+  (ha : AffineIndependent ℝ a) (hx : x ∈ affineSpan ℝ (Set.range a)) (hsite : x ∉ Set.range a) {l : Fin 3 → ℝ}
+  (hl : ∑ i, l i = 1) :
+  have u := Maxwell.unitDisplacement a ha x hx;
+  Maxwell.InClosedEdgeDisc ha hx l ↔
+    l 0 < 0 ∧ 0 < l 1 ∧ 0 < l 2 ∧ 8 / 9 ≤ 4 * (Maxwell.momentXX l u * Maxwell.momentYY l u - Maxwell.momentXY l u ^ 2)
+Maxwell.closed_edge_disc_negative_moment {a : Fin 3 → Maxwell.Space} {x : Maxwell.Space} (ha : AffineIndependent ℝ a)
+  (hx : x ∈ affineSpan ℝ (Set.range a)) (hsite : x ∉ Set.range a) (l : Fin 3 → ℝ) (hl : ∑ i, l i = 1)
+  (haffine : ∑ i, l i • a i = x) (hdisc : Maxwell.InClosedEdgeDisc ha hx l) : ∑ i, l i * ‖x - a i‖ ^ 3 < 0
+Maxwell.realize_planar_sites (l r : Fin 3 → ℝ) (hl : ∑ i, l i = 1) (hl₀ : ∀ (i : Fin 3), l i ≠ 0)
+  (hr : ∀ (i : Fin 3), 0 < r i) (hJ : 0 < Maxwell.heron (l 0 ^ 2 * r 0 ^ 2) (l 1 ^ 2 * r 1 ^ 2) (l 2 ^ 2 * r 2 ^ 2)) :
+  ∃ sites, AffineIndependent ℝ sites ∧ ∑ i, l i • sites i = 0 ∧ ∀ (i : Fin 3), Maxwell.squareNorm (sites i) = r i ^ 2
+Maxwell.physical_shape_deficit {a : Fin 3 → Maxwell.Space} {x : Maxwell.Space} (ha : AffineIndependent ℝ a)
+  (hx : x ∈ affineSpan ℝ (Set.range a)) (hsite : x ∉ Set.range a) {l : Fin 3 → ℝ} (hl : ∑ i, l i = 1)
+  (hl₀ : ∀ (i : Fin 3), l i ≠ 0) (haffine : ∑ i, l i • a i = x) :
+  have r := fun i => ‖x - a i‖;
+  have B := fun i => l i ^ 2 * r i ^ 2;
+  have J := Maxwell.heron (B 0) (B 1) (B 2);
+  have m₂ := ∑ i, l i * r i ^ 2;
+  1 - ‖Maxwell.anisotropy l (Maxwell.unitDisplacement a ha x hx)‖ ^ 2 =
+    J * m₂ / (l 0 * l 1 * l 2 * r 0 ^ 2 * r 1 ^ 2 * r 2 ^ 2)
+Maxwell.physical_heron_positive {a : Fin 3 → Maxwell.Space} {x : Maxwell.Space} (ha : AffineIndependent ℝ a)
+  (hx : x ∈ affineSpan ℝ (Set.range a)) (hsite : x ∉ Set.range a) {l : Fin 3 → ℝ} (hl : ∑ i, l i = 1)
+  (hl₀ : ∀ (i : Fin 3), l i ≠ 0) (haffine : ∑ i, l i • a i = x) :
+  have B := fun i => l i ^ 2 * ‖x - a i‖ ^ 2;
+  0 < Maxwell.heron (B 0) (B 1) (B 2)
+Maxwell.closedEdgeDiscInfeasible_via_geometry : Maxwell.ClosedEdgeDiscInfeasible
